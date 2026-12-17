@@ -1,0 +1,89 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-primary: #ea580c;
+  --color-on-primary: #0f172a;
+  --color-primary-soft: #ffede7;
+
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-variant: #f1f5f9;
+  --color-on-surface: #0f172a;
+  --color-on-surface-variant: #475569;
+  --color-outline: #e2e8f0;
+  --color-outline-strong: #cbd5e1;
+
+  --color-success: #16a34a;
+  --color-success-soft: #dcfce7;
+  --color-on-success-soft: #14532d;
+
+  --color-warning: #eab308;
+  --color-warning-soft: #fef9c3;
+  --color-on-warning-soft: #713f12;
+
+  --color-danger: #dc2626;
+  --color-danger-soft: #fee2e2;
+  --color-on-danger-soft: #7f1d1d;
+
+  --color-info: #2563eb;
+  --color-info-soft: #dbeafe;
+  --color-on-info-soft: #1e3a8a;
+
+  --color-neutral: #64748b;
+  --color-on-neutral: #ffffff;
+}
+
+.dark {
+  --color-primary: #ea580c;
+  --color-on-primary: #0f172a;
+  --color-primary-soft: rgba(234, 88, 12, 0.16);
+
+  --color-bg: #0b1220;
+  --color-surface: #1e293b;
+  --color-surface-variant: #0f172a;
+  --color-on-surface: #f8fafc;
+  --color-on-surface-variant: #94a3b8;
+  --color-outline: #334155;
+  --color-outline-strong: #475569;
+
+  --color-success: #16a34a;
+  --color-success-soft: rgba(22, 163, 74, 0.18);
+  --color-on-success-soft: #86efac;
+
+  --color-warning: #eab308;
+  --color-warning-soft: rgba(234, 179, 8, 0.18);
+  --color-on-warning-soft: #fde047;
+
+  --color-danger: #dc2626;
+  --color-danger-soft: rgba(220, 38, 38, 0.18);
+  --color-on-danger-soft: #fca5a5;
+
+  --color-info: #2563eb;
+  --color-info-soft: rgba(37, 99, 235, 0.18);
+  --color-on-info-soft: #93c5fd;
+
+  --color-neutral: #64748b;
+  --color-on-neutral: #ffffff;
+}
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

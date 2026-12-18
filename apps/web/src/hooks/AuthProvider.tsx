@@ -1,27 +1,9 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AuthUser, LoginInput, Theme } from '@bengkelkit/shared';
 import { getMeApi, loginApi, logoutApi, updateMeApi } from '../api/auth';
 import { configureApiClient, refreshAccessToken } from '../api/client';
+import { AuthContext } from './auth-context';
 import { useTheme } from './useTheme';
-
-interface AuthContextValue {
-  user: AuthUser | null;
-  isLoading: boolean;
-  isAuthenticated: boolean;
-  login: (input: LoginInput) => Promise<AuthUser>;
-  logout: () => Promise<void>;
-  updateThemePreference: (theme: Theme) => Promise<void>;
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -125,12 +107,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error('useAuth harus digunakan di dalam AuthProvider');
-  }
-  return ctx;
 }

@@ -1,19 +1,12 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
-
-export type ToastType = 'success' | 'error' | 'info' | 'warning';
+import { ToastContext, type ToastType } from './toast-context';
 
 interface ToastItem {
   id: number;
   type: ToastType;
   message: string;
 }
-
-interface ToastContextValue {
-  showToast: (type: ToastType, message: string) => void;
-}
-
-const ToastContext = createContext<ToastContextValue | null>(null);
 
 const toastStyles: Record<ToastType, { wrapper: string; icon: ReactNode }> = {
   success: {
@@ -83,12 +76,4 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       </div>
     </ToastContext.Provider>
   );
-}
-
-export function useToast() {
-  const ctx = useContext(ToastContext);
-  if (!ctx) {
-    throw new Error('useToast harus digunakan di dalam ToastProvider');
-  }
-  return ctx;
 }

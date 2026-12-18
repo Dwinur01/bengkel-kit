@@ -5,8 +5,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from './App';
 import { ToastProvider } from './components/ui';
-import { AuthProvider } from './hooks/useAuth';
-import { ThemeProvider } from './hooks/useTheme';
+import { AuthProvider } from './hooks/AuthProvider';
+import { ThemeProvider } from './hooks/ThemeProvider';
 
 function renderApp(initialPath = '/') {
   const queryClient = new QueryClient({

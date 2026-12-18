@@ -1,27 +1,25 @@
-import { execSync } from 'node:child_process';
 import argon2 from 'argon2';
 import express from 'express';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const hasTestDb = Boolean(process.env.TEST_DATABASE_URL);
+const skipDbTests = process.env.SKIP_DB_TESTS === '1';
 
-describe.skipIf(!hasTestDb)('Auth & Database Integrity (Integration)', () => {
+describe.skipIf(skipDbTests)('Auth & Database Integrity (Integration)', () => {
   let app: ReturnType<typeof import('../../app.js').createApp>;
   let prisma: typeof import('../../lib/prisma.js').prisma;
 
   beforeAll(async () => {
-    process.env.DATABASE_URL = process.env.TEST_DATABASE_URL!;
+    if (!process.env.TEST_DATABASE_URL || process.env.TEST_DATABASE_URL.trim() === '') {
+      throw new Error(
+        'TEST_DATABASE_URL wajib diisi untuk menjalankan uji integrasi (atau set SKIP_DB_TESTS=1).',
+      );
+    }
+
+    process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
     process.env.NODE_ENV = 'test';
     process.env.JWT_ACCESS_SECRET =
       process.env.JWT_ACCESS_SECRET ?? 'test-access-secret-minimal-32-karakter-panjang';
-    process.env.JWT_REFRESH_SECRET =
-      process.env.JWT_REFRESH_SECRET ?? 'test-refresh-secret-minimal-32-karakter-panjang';
-
-    execSync('npx prisma migrate deploy', {
-      env: { ...process.env, DATABASE_URL: process.env.TEST_DATABASE_URL! },
-      stdio: 'pipe',
-    });
 
     const appMod = await import('../../app.js');
     const prismaMod = await import('../../lib/prisma.js');
@@ -45,11 +43,15 @@ describe.skipIf(!hasTestDb)('Auth & Database Integrity (Integration)', () => {
     await prisma.auditLog.deleteMany();
     await prisma.refreshToken.deleteMany();
     await prisma.stockLevel.deleteMany();
-    await prisma.item.deleteMany();
-    await prisma.location.deleteMany();
-    await prisma.category.deleteMany();
-    await prisma.unit.deleteMany();
-    await prisma.user.deleteMany();
+    await prisma.item.deleteMany({ where: { lines: { none: {} } } });
+    await prisma.location.deleteMany({
+      where: { lines: { none: {} }, children: { none: {} }, items: { none: {} } },
+    });
+    await prisma.category.deleteMany({ where: { items: { none: {} } } });
+    await prisma.unit.deleteMany({ where: { items: { none: {} } } });
+    await prisma.user.deleteMany({
+      where: { createdTrx: { none: {} }, actedTrx: { none: {} } },
+    });
   });
 
   afterAll(async () => {
@@ -113,6 +115,22 @@ describe.skipIf(!hasTestDb)('Auth & Database Integrity (Integration)', () => {
     expect(inactiveRes.status).toBe(401);
   });
 
+  it('menjalankan verifikasi argon2 untuk user yang tidak ditemukan', async () => {
+    const verifySpy = vi.spyOn(argon2, 'verify');
+    try {
+      const res = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ identifier: 'tidakpernahada@test.local', password: 'PasswordAcak123!' });
+
+      expect(res.status).toBe(401);
+      expect(verifySpy).toHaveBeenCalledTimes(1);
+      const result = await verifySpy.mock.results[0]!.value;
+      expect(result).toBe(false);
+    } finally {
+      verifySpy.mockRestore();
+    }
+  });
+
   it('rotasi refresh token mencabut token lama dan logout mencabut sesi', async () => {
     const hash = await argon2.hash('Rahasia123!');
     await prisma.user.create({
@@ -151,22 +169,54 @@ describe.skipIf(!hasTestDb)('Auth & Database Integrity (Integration)', () => {
     expect(afterLogoutRefresh.status).toBe(401);
   });
 
+  it('dua permintaan refresh bersamaan dengan token sama hanya meloloskan satu permintaan', async () => {
+    const hash = await argon2.hash('Rahasia123!');
+    await prisma.user.create({
+      data: {
+        name: 'Petugas Konkuren',
+        email: 'konkuren@test.local',
+        passwordHash: hash,
+        role: 'PETUGAS',
+        isActive: true,
+      },
+    });
+
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ identifier: 'konkuren@test.local', password: 'Rahasia123!' });
+    expect(loginRes.status).toBe(200);
+    const cookie = loginRes.headers['set-cookie']!;
+
+    const [resA, resB] = await Promise.all([
+      request(app).post('/api/v1/auth/refresh').set('Cookie', cookie),
+      request(app).post('/api/v1/auth/refresh').set('Cookie', cookie),
+    ]);
+
+    const statuses = [resA.status, resB.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([200, 401]);
+  });
+
   it('trigger memblokir UPDATE/DELETE pada Transaction & TransactionLine dan CHECK menolak stok negatif', async () => {
+    const suffix = String(Date.now()).slice(-5);
     const hash = await argon2.hash('Rahasia123!');
     const user = await prisma.user.create({
       data: {
         name: 'Admin DB',
-        email: 'admindb@test.local',
+        email: `admindb-${suffix}@test.local`,
         passwordHash: hash,
         role: 'ADMIN',
       },
     });
-    const cat = await prisma.category.create({ data: { name: 'Elektrikal', codePrefix: 'ELK' } });
-    const unit = await prisma.unit.create({ data: { name: 'pcs' } });
-    const loc = await prisma.location.create({ data: { code: 'RAK-A', name: 'Rak A' } });
+    const cat = await prisma.category.create({
+      data: { name: `Elektrikal-${suffix}`, codePrefix: `E${suffix}` },
+    });
+    const unit = await prisma.unit.create({ data: { name: `pcs-${suffix}` } });
+    const loc = await prisma.location.create({
+      data: { code: `RAK-${suffix}`, name: `Rak ${suffix}` },
+    });
     const item = await prisma.item.create({
       data: {
-        code: 'ELK-0001',
+        code: `E${suffix}-0001`,
         name: 'Kabel Test',
         categoryId: cat.id,
         unitId: unit.id,
@@ -175,7 +225,7 @@ describe.skipIf(!hasTestDb)('Auth & Database Integrity (Integration)', () => {
 
     const trx = await prisma.transaction.create({
       data: {
-        trxNo: 'TRX-20261217-0001',
+        trxNo: `TRX-TEST-${suffix}-0001`,
         type: 'OPENING',
         occurredAt: new Date(),
         createdById: user.id,

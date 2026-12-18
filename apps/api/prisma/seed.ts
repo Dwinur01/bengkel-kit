@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { PrismaClient, Role } from '@prisma/client';
 import argon2 from 'argon2';
+import { assertSeedPasswordNotPlaceholder } from '../src/lib/env-schema.js';
 
 const prisma = new PrismaClient();
 
@@ -11,6 +12,8 @@ async function main() {
   if (!adminEmail || !adminPassword) {
     throw new Error('ADMIN_EMAIL dan ADMIN_INITIAL_PASSWORD wajib diatur di environment.');
   }
+
+  assertSeedPasswordNotPlaceholder(process.env.NODE_ENV, adminPassword);
 
   const adminHash = await argon2.hash(adminPassword);
   await prisma.user.upsert({

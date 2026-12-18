@@ -78,9 +78,8 @@ function toAuthUser(user: {
   };
 }
 
-// Dummy hash agar waktu verifikasi tetap konsisten saat user tidak ditemukan (cegah timing attack)
-const DUMMY_HASH =
-  '$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHR2YWx1ZQ$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+// Dummy hash argon2 valid yang dibuat saat modul dimuat agar waktu verifikasi sebanding saat user tidak ditemukan
+const dummyHashPromise = argon2.hash(crypto.randomBytes(32).toString('hex'));
 
 export async function loginUser(input: LoginInput, ip?: string) {
   const user = await prisma.user.findFirst({
@@ -91,7 +90,7 @@ export async function loginUser(input: LoginInput, ip?: string) {
 
   const passwordValid = user
     ? await argon2.verify(user.passwordHash, input.password)
-    : await argon2.verify(DUMMY_HASH, input.password).catch(() => false);
+    : await argon2.verify(await dummyHashPromise, input.password).then(() => false);
 
   if (!user || !passwordValid) {
     throw AppError.unauthorized('Email/username atau password salah.');
@@ -168,10 +167,13 @@ export async function refreshSession(rawRefreshToken: string | undefined) {
   const expiresAt = new Date(Date.now() + parseDurationMs(env.REFRESH_TOKEN_TTL));
 
   await prisma.$transaction(async (tx) => {
-    await tx.refreshToken.update({
-      where: { id: existing.id },
+    const revoked = await tx.refreshToken.updateMany({
+      where: { id: existing.id, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    if (revoked.count !== 1) {
+      throw AppError.unauthorized('Sesi refresh tidak valid atau telah kedaluwarsa.');
+    }
     await tx.refreshToken.create({
       data: {
         userId: existing.userId,

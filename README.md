@@ -15,7 +15,7 @@ Sistem inventaris workshop untuk pengelolaan barang habis pakai, alat pinjaman, 
 ```bash
 git clone https://github.com/Dwinur01/bengkel-kit.git
 cd bengkel-kit
-npm install
+npm ci
 ```
 
 2. **Konfigurasi environment**
@@ -27,7 +27,9 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
 ```
 
-Isi `DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` (minimal 32 karakter), `ADMIN_EMAIL`, dan `ADMIN_INITIAL_PASSWORD` pada `apps/api/.env`.
+Isi `DATABASE_URL`, `TEST_DATABASE_URL` (nama database harus berakhiran `_test` dan berbeda dari `DATABASE_URL`), `JWT_ACCESS_SECRET` (minimal 32 karakter, bukan nilai placeholder di production), `ADMIN_EMAIL`, dan `ADMIN_INITIAL_PASSWORD` pada `apps/api/.env`. Atur `TRUST_PROXY` (`false` untuk lokal/tanpa proxy, atau jumlah hop integer di belakang reverse proxy).
+
+> **Catatan Produksi (`SameSite=Strict`):** Cookie refresh token menggunakan atribut `SameSite=Strict` dan `Path=/api/v1/auth`. Di lingkungan produksi, aplikasi web dan API **harus berada di situs (site) yang sama** (misalnya melalui domain yang sama dengan reverse proxy `/api`), jika tidak browser tidak akan mengirim cookie refresh.
 
 3. **Generate Prisma Client, jalankan migrasi, dan seed**
 

@@ -14,7 +14,7 @@ import { healthRouter } from './modules/health/routes.js';
 export function createApp() {
   const app = express();
 
-  app.set('trust proxy', 1);
+  app.set('trust proxy', env.TRUST_PROXY);
   app.use(requestIdMiddleware);
   app.use(helmet());
   app.use(

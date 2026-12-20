@@ -14,6 +14,8 @@ export default defineConfig({
     globalSetup: ['./src/test/globalSetup.ts'],
     env: {
       NODE_ENV: 'test',
+      DATABASE_URL:
+        process.env.DATABASE_URL ?? 'mysql://user:pass@localhost:3306/placeholder_test',
       JWT_ACCESS_SECRET:
         process.env.JWT_ACCESS_SECRET ?? 'test-access-secret-minimal-32-karakter-panjang',
     },

@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "prisma generate",
-    "postinstall": "prisma generate",
+    "postinstall": "node -e \"try{require.resolve('prisma/package.json')}catch{process.exit(0)};require('child_process').execSync('prisma generate',{stdio:'inherit'})\"",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts"

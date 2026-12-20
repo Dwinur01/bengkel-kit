@@ -45,7 +45,10 @@ describe.skipIf(skipDbTests)('Auth & Database Integrity (Integration)', () => {
     await prisma.stockLevel.deleteMany();
     await prisma.item.deleteMany({ where: { lines: { none: {} } } });
     await prisma.location.deleteMany({
-      where: { lines: { none: {} }, children: { none: {} }, items: { none: {} } },
+      where: { parentId: { not: null }, lines: { none: {} }, items: { none: {} } },
+    });
+    await prisma.location.deleteMany({
+      where: { lines: { none: {} }, items: { none: {} } },
     });
     await prisma.category.deleteMany({ where: { items: { none: {} } } });
     await prisma.unit.deleteMany({ where: { items: { none: {} } } });

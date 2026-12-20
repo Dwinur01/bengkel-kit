@@ -31,6 +31,8 @@ Isi `DATABASE_URL`, `TEST_DATABASE_URL` (nama database harus berakhiran `_test` 
 
 > **Catatan Produksi (`SameSite=Strict`):** Cookie refresh token menggunakan atribut `SameSite=Strict` dan `Path=/api/v1/auth`. Di lingkungan produksi, aplikasi web dan API **harus berada di situs (site) yang sama** (misalnya melalui domain yang sama dengan reverse proxy `/api`), jika tidak browser tidak akan mengirim cookie refresh.
 
+> **Catatan Build Produksi:** Bila menginstal dengan `npm ci --omit=dev`, jalankan `npm --workspace=apps/api run db:generate` pada tahap build (saat `devDependencies` tersedia) sebelum menyalin artefak ke lingkungan runtime.
+
 3. **Generate Prisma Client, jalankan migrasi, dan seed**
 
 ```bash

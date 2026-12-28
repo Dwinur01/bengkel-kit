@@ -5,6 +5,7 @@ export type ApiErrorCode =
   | 'NOT_FOUND'
   | 'CODE_TAKEN'
   | 'ITEM_ON_LOAN'
+  | 'ITEM_IS_TOOL'
   | 'LOCATION_NOT_EMPTY'
   | 'VALIDATION_ERROR'
   | 'INSUFFICIENT_STOCK'

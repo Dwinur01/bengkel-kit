@@ -38,6 +38,14 @@ export class AppError extends Error {
     return new AppError('VALIDATION_ERROR', 422, message, details);
   }
 
+  static conflict(
+    code: Extract<ApiErrorCode, 'CODE_TAKEN' | 'LOCATION_NOT_EMPTY' | 'ITEM_ON_LOAN'>,
+    message: string,
+    details?: unknown,
+  ) {
+    return new AppError(code, 409, message, details);
+  }
+
   static rateLimited(message = 'Terlalu banyak percobaan. Silakan coba lagi nanti.') {
     return new AppError('RATE_LIMITED', 429, message);
   }

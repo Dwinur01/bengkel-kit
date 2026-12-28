@@ -51,6 +51,38 @@ npm run dev
 - API: `http://localhost:3000/api/v1/health`
 - Katalog komponen UI (development): `http://localhost:5173/_komponen`
 
+## Master Data (Fase 1)
+
+Setelah `npm run db:seed`, isi data contoh (±30 barang, hanya `NODE_ENV=development`, aman dijalankan berulang):
+
+```bash
+npm run db:seed:dummy
+```
+
+Endpoint baru di bawah `/api/v1`: `categories`, `units`, `projects`, `locations` (termasuk `/:id/qr`), dan `items`
+(termasuk `/check-code`, `/:id/photo`, `/:id/qr`). Rinciannya ada di `docs/API.md`.
+
+Foto barang disimpan di folder `UPLOAD_DIR` (bawaan `apps/api/uploads`, tidak masuk git) dan disajikan di `/uploads/...`.
+Saat build produksi, jalankan `npx prisma generate` di `apps/api` bila instalasi memakai `--omit=dev`.
+
+## Transaksi Stok (Fase 2)
+
+Endpoint di bawah `/api/v1`: `transactions` (`/in`, `/out`, `/move`, `/:id/correct`, `/export`), `scan/resolve`, `users`
+(daftar ringkas), dan `items/:id/history`. Rinciannya ada di `docs/API.md` bagian 7 dan 9.
+
+Semua perubahan stok melewati `applyStockTransaction` (`apps/api/src/lib/stock.ts`). Setelah mencoba transaksi, cek
+konsistensi stok dengan:
+
+```bash
+npm run db:reconcile
+```
+
+Perintah ini keluar dengan kode 1 bila stok tercatat tidak sama dengan jumlah seluruh transaksi.
+
+**Kamera untuk Scan QR** hanya bisa dibuka lewat **HTTPS atau `localhost`**. Di laptop, `http://localhost:5173` cukup. Untuk mencoba
+dari HP lewat Wi-Fi (`http://192.168.x.x:5173`) browser akan menolak kamera; gunakan HTTPS (mis. `mkcert` atau terowongan HTTPS)
+atau pakai input kode manual di halaman Scan.
+
 ## Daftar Skrip Root
 
 | Skrip | Keterangan |

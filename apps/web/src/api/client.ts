@@ -60,20 +60,23 @@ interface RequestOptions extends Omit<RequestInit, 'body'> {
   skipAuthRefresh?: boolean;
 }
 
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function sendRequest(path: string, options: RequestOptions): Promise<Response> {
   const { body, skipAuthRefresh = false, headers: customHeaders, ...rest } = options;
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
 
   const makeHeaders = (token: string | null): HeadersInit => ({
-    ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    // Untuk FormData, browser menambahkan Content-Type beserta boundary-nya sendiri.
+    ...(body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...customHeaders,
   });
+  const payload = body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body);
 
   let res = await fetch(`${BASE_URL}${path}`, {
     ...rest,
     credentials: 'include',
     headers: makeHeaders(accessTokenGetter()),
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: payload,
   });
 
   if (res.status === 401 && !skipAuthRefresh) {
@@ -83,7 +86,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         ...rest,
         credentials: 'include',
         headers: makeHeaders(newToken),
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        body: payload,
       });
     } else {
       onAuthFailure();
@@ -91,20 +94,37 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (!res.ok) {
-    let payload: ApiErrorPayload | null = null;
+    let errorPayload: ApiErrorPayload | null = null;
     try {
-      payload = (await res.json()) as ApiErrorPayload;
+      errorPayload = (await res.json()) as ApiErrorPayload;
     } catch {
       // ignore non-JSON errors
     }
     throw new ApiClientError(
       res.status,
-      payload?.error?.code ?? 'INTERNAL',
-      payload?.error?.message ?? 'Terjadi kesalahan saat menghubungi server.',
-      payload?.error?.details,
+      errorPayload?.error?.code ?? 'INTERNAL',
+      errorPayload?.error?.message ?? 'Terjadi kesalahan saat menghubungi server.',
+      errorPayload?.error?.details,
     );
   }
 
+  return res;
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const res = await sendRequest(path, options);
   const json = (await res.json()) as { data: T };
   return json.data;
+}
+
+/** Untuk endpoint berpaginasi: mengembalikan `{ data, meta }` utuh. */
+export async function apiRequestPaged<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const res = await sendRequest(path, options);
+  return (await res.json()) as T;
+}
+
+/** Untuk berkas biner (mis. gambar QR) yang memerlukan header Authorization. */
+export async function apiBlob(path: string, options: RequestOptions = {}): Promise<Blob> {
+  const res = await sendRequest(path, options);
+  return res.blob();
 }

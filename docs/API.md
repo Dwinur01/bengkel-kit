@@ -91,6 +91,9 @@ Peran: **A** = Admin, **P** = Petugas, **G** = Anggota. Tanda `*` berarti dengan
 | GET | `/locations/:id` | semua | Detail + isi (barang dan jumlah) |
 | PATCH | `/locations/:id` | A, P | Ubah |
 | POST | `/locations/:id/deactivate` | A | Tolak `409 LOCATION_NOT_EMPTY` bila masih ada stok/sub-lokasi aktif |
+| GET | `/locations/:id/qr` | A, P | PNG (`?format=svg` untuk SVG, `?download=1` untuk unduhan). Isi QR: `LOC:<kode jalur>` |
+
+Catatan Fase 1: pada `POST /locations`, `code` hanyalah **segmen** (mis. `K3`); server menyusun kode jalur penuh dari kode induk (`RAK-A/L2/K3`). Kode, induk, dan jalur tidak dapat diubah lewat `PATCH`.
 
 ## 6. Barang
 
@@ -139,6 +142,17 @@ Semua endpoint di bawah berjalan **atomik** dalam satu transaksi database.
 | GET | `/transactions/export` | A, P | `?format=xlsx\|pdf\|csv` + filter yang sama dengan daftar |
 
 **Filter `GET /transactions`:** `from`, `to`, `type`, `itemId`, `actorId`, `locationId`, `projectId`, `q`.
+
+**Catatan implementasi Fase 2:**
+- Semua perubahan stok lewat satu fungsi (`applyStockTransaction`); respons `POST` memuat `{ id, trxNo, type, occurredAt, lines[{itemId, locationId, delta, balanceAfter}], warnings[] }`. `warnings` berisi `BELOW_MIN_STOCK` / `OUT_OF_STOCK` bila stok ≤ minimum setelah barang keluar.
+- Stok tidak cukup → `422 INSUFFICIENT_STOCK` (`details: { itemId, locationId, requested, available }`). Alat (`TOOL`) pada `/out` → `409 ITEM_IS_TOOL`; pada `/in` → `422`.
+- `/out`: `purpose` wajib; `PROYEK` butuh `projectId` atau `projectNote`, `LAINNYA` butuh `projectNote`. Anggota dengan `actorId` orang lain → `403 FORBIDDEN`.
+- `/move`: setiap baris input menjadi dua `TransactionLine` (−/+) dalam satu transaksi; `balanceAfter` kedua baris = total barang (tidak berubah).
+- `/:id/correct`: hanya Admin; setiap baris harus berpasangan (barang, lokasi) dengan baris transaksi asal; `delta` bertanda, bukan nol; alasan minimal 5 karakter; tidak untuk `LOAN`/`RETURN`.
+- Anggota: transaksi milik orang lain di `GET /transactions/:id` diperlakukan seperti tidak ada (`404`).
+- `GET /transactions/export`: saat ini hanya `format=csv` (BOM UTF-8, maks. 20.000 transaksi); `xlsx`/`pdf` → `422`.
+- `GET /items/:id/history?page&pageSize`: riwayat per barang dengan `balanceAfter`, terbaru dulu.
+- `GET /users` (A, P): daftar ringkas pengguna aktif `{ id, name, role }` untuk pemilih pengambil. Pengelolaan pengguna lengkap menyusul di Fase 4.
 
 **Contoh `POST /transactions/in`**
 
@@ -216,7 +230,7 @@ Membuat transaksi `ADJUST` dengan `correctsId = :id`. Transaksi asal tidak berub
 
 | Metode | Path | Peran | Keterangan |
 |---|---|---|---|
-| GET | `/scan/resolve?code=ITM:ELK-0012` | semua | Mengurai kode. Respons `{ type: "ITEM", item: {...}, allowedActions: ["OUT","IN","LOAN"] }` atau `{ type: "LOCATION", location: {...} }`. Kode tak dikenal → `404 NOT_FOUND` |
+| GET | `/scan/resolve?code=ITM:ELK-0012` | semua | Mengurai kode. Respons `{ type: "ITEM", item: {...}, allowedActions: ["OUT","IN","LOAN"] }` atau `{ type: "LOCATION", location: {...} }`. Kode tak dikenal → `404 NOT_FOUND`. Kode polos (input manual) dicoba sebagai barang lalu lokasi. Fase 2: `allowedActions` ∈ `OUT`, `IN`, `MOVE`, `DETAIL`; `LOAN`/`RETURN` menyusul di Fase 3 |
 
 `allowedActions` bergantung pada jenis barang, status pinjam, stok, dan peran pemanggil.
 

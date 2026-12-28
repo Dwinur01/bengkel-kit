@@ -10,6 +10,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     globals: true,
+    // Uji integrasi berbagi satu database uji, jadi berkas uji dijalankan satu per satu.
+    fileParallelism: false,
     testTimeout: 15000,
     globalSetup: ['./src/test/globalSetup.ts'],
     env: {
